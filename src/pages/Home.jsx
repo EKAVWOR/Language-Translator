@@ -1,0 +1,301 @@
+import { useState } from "react";
+
+const API_KEY =
+  import.meta.env.VITE_GEMINI_API_KEY ||
+  "AIzaSyBqjSscuYmhSDNmXi3sD2yrpAMq716EIKQ";
+
+const MODEL = "gemini-3-flash-preview";
+const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${API_KEY}`;
+
+// UI languages (local codes; only names go into the prompt)
+const LANGUAGES = [
+  { code: "en", label: "English" },
+  { code: "ha", label: "Hausa" },
+  { code: "yo", label: "Yoruba" },
+  { code: "ig", label: "Igbo" },
+  { code: "pcm", label: "Nigerian Pidgin" },
+  { code: "isoko", label: "Isoko" },
+  { code: "urhobo", label: "Urhobo" },
+  { code: "edo", label: "Edo (Bini)" },
+  { code: "tiv", label: "Tiv" },
+  { code: "ijaw", label: "Ijaw" },
+  { code: "ibibio", label: "Ibibio" },
+  { code: "sw", label: "Swahili" },
+  { code: "am", label: "Amharic" },
+  { code: "fr", label: "French" },
+];
+
+const LANGUAGE_NAMES = LANGUAGES.reduce((acc, l) => {
+  acc[l.code] = l.label;
+  return acc;
+}, {});
+
+export default function Home() {
+  const [text, setText] = useState("");
+  const [sourceLang, setSourceLang] = useState("ha");
+  const [targetLang, setTargetLang] = useState("en");
+  const [result, setResult] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  async function handleTranslate() {
+    if (!text.trim()) return;
+
+    if (!API_KEY) {
+      setError("Missing Gemini API key. Set VITE_GEMINI_API_KEY in .env");
+      return;
+    }
+
+    if (sourceLang === targetLang) {
+      setResult(text);
+      setError("");
+      return;
+    }
+
+    const srcName = LANGUAGE_NAMES[sourceLang] || sourceLang;
+    const tgtName = LANGUAGE_NAMES[targetLang] || targetLang;
+
+    setLoading(true);
+    setError("");
+    setResult("");
+
+    try {
+      const prompt = `
+You are a translation engine for African languages.
+
+Translate the following text from ${srcName} to ${tgtName}.
+- Only output the translated text.
+- Do not add any explanations or extra words.
+- Preserve names and key cultural terms appropriately.
+
+Text:
+${text}
+`.trim();
+
+      const res = await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [
+            {
+              parts: [{ text: prompt }],
+            },
+          ],
+        }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok || data.error) {
+        const msg = data.error?.message || `API error: ${res.status}`;
+        throw new Error(msg);
+      }
+
+      const candidate = data.candidates?.[0];
+      const parts = candidate?.content?.parts || [];
+      const translated = parts.map((p) => p.text || "").join("").trim();
+
+      setResult(translated || "(No translation returned)");
+    } catch (err) {
+      console.error(err);
+      setError(err.message || "Could not translate. Check API key or network.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function swapLanguages() {
+    setSourceLang(targetLang);
+    setTargetLang(sourceLang);
+    setResult("");
+  }
+
+  return (
+    <div className="min-h-screen bg-slate-950 text-slate-50 flex items-center justify-center px-4 py-10">
+      <div className="relative w-full max-w-6xl">
+        {/* Ambient blobs */}
+        <div className="pointer-events-none absolute -top-32 -left-16 h-64 w-64 rounded-full bg-indigo-500/40 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-24 -right-8 h-72 w-72 rounded-full bg-emerald-500/30 blur-3xl" />
+
+        {/* Main glass card */}
+        <div className="relative bg-slate-900/80 border border-slate-700/60 rounded-3xl shadow-[0_20px_60px_rgba(0,0,0,0.60)] overflow-hidden">
+          {/* Top bar */}
+          <header className="border-b border-slate-800/80 px-5 md:px-8 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-indigo-400 via-sky-400 to-emerald-400 flex items-center justify-center text-xs font-semibold text-slate-950 shadow-lg shadow-indigo-500/40">
+                AL
+              </div>
+              <div>
+                <h1 className="text-lg md:text-xl font-semibold tracking-tight">
+                  African Language Lab
+                </h1>
+                <p className="text-[11px] md:text-xs text-slate-400">
+                  Experimental translator for Nigerian and African indigenous languages
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-2 justify-start md:justify-end">
+              <span className="inline-flex items-center rounded-full bg-slate-800/80 px-3 py-1 text-[11px] font-medium text-slate-200 border border-slate-600/70">
+                <span className="mr-1 h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+                Live · African Language Lab AI
+              </span>
+              <span className="inline-flex items-center rounded-full bg-indigo-500/10 px-3 py-1 text-[11px] font-medium text-indigo-200 border border-indigo-500/40">
+                African languages focused
+              </span>
+            </div>
+          </header>
+
+          {/* Decorative gradient strip */}
+          <div className="h-px bg-gradient-to-r from-transparent via-indigo-400/60 to-transparent" />
+
+          {/* Main content */}
+          <div className="px-5 md:px-8 py-6 md:py-8 grid grid-cols-1 md:grid-cols-[1.25fr_auto_1.25fr] gap-6 md:gap-8 items-stretch">
+            {/* Source card */}
+            <div className="relative">
+              <div className="absolute inset-0 rounded-3xl bg-gradient-to-br from-indigo-500/15 via-transparent to-emerald-500/15 blur-xl pointer-events-none" />
+              <div className="relative rounded-2xl bg-slate-900/90 border border-slate-700/80 p-4 md:p-5 shadow-lg shadow-indigo-900/30 transform -rotate-1 hover:rotate-0 hover:-translate-y-0.5 transition">
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2">
+                    <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                    <span className="text-xs font-medium uppercase tracking-[0.15em] text-slate-400">
+                      Source
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 text-[11px] text-slate-400">
+                    <span className="h-1 w-16 rounded-full bg-gradient-to-r from-indigo-400 to-sky-400" />
+                    Context‑aware
+                  </div>
+                </div>
+
+                <select
+                  className="mb-3 w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs md:text-sm focus:border-indigo-400 focus:outline-none focus:ring-1 focus:ring-indigo-400/70"
+                  value={sourceLang}
+                  onChange={(e) => setSourceLang(e.target.value)}
+                >
+                  {LANGUAGES.map((lang) => (
+                    <option key={lang.code} value={lang.code}>
+                      {lang.label}
+                    </option>
+                  ))}
+                </select>
+
+                <textarea
+                  className="mt-1 w-full min-h-[180px] md:min-h-[210px] resize-none rounded-xl border border-slate-700 bg-slate-950/80 px-3 py-2 text-sm text-slate-50 placeholder-slate-500 focus:border-indigo-400 focus:outline-none focus:ring-1 focus:ring-indigo-400/70"
+                  placeholder="Drop in a proverb, a casual message or a cultural phrase you want to translate..."
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                />
+
+                <div className="mt-3 flex flex-wrap gap-1 text-[11px] text-slate-400">
+                  <span className="px-2 py-1 rounded-full bg-slate-800/70 border border-slate-700/80">
+                    {LANGUAGE_NAMES[sourceLang] || "Source"} · input
+                  </span>
+                  <span className="px-2 py-1 rounded-full bg-slate-800/70 border border-slate-700/80">
+                    Dialects welcome
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Center column */}
+            <div className="flex flex-col items-center justify-center gap-4">
+              <button
+                type="button"
+                onClick={swapLanguages}
+                className="inline-flex items-center justify-center rounded-full border border-slate-700 bg-slate-900 px-3 py-2 text-xs md:text-sm font-medium text-slate-100 shadow-md shadow-slate-900/70 hover:bg-slate-800/90 hover:border-slate-500 transition"
+              >
+                ⇄
+                <span className="ml-1 hidden md:inline">Swap</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleTranslate}
+                disabled={loading}
+                className="relative inline-flex items-center justify-center rounded-full bg-gradient-to-r from-indigo-500 via-sky-500 to-emerald-400 px-6 py-2.5 text-xs md:text-sm font-semibold text-slate-950 shadow-lg shadow-indigo-900/60 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {loading ? (
+                  <span className="flex items-center gap-2">
+                    <span className="h-1.5 w-1.5 rounded-full bg-slate-950 animate-pulse" />
+                    Translating…
+                  </span>
+                ) : (
+                  "Translate"
+                )}
+              </button>
+
+              <div className="mt-1 text-[10px] text-slate-500 text-center max-w-[120px]">
+                AL interprets idioms, code‑switching and cultural context.
+              </div>
+            </div>
+
+            {/* Target card */}
+            <div className="relative">
+              <div className="absolute inset-0 rounded-3xl bg-gradient-to-tl from-emerald-500/15 via-transparent to-indigo-500/15 blur-xl pointer-events-none" />
+              <div className="relative rounded-2xl bg-slate-900/90 border border-slate-700/80 p-4 md:p-5 shadow-lg shadow-emerald-900/40 transform rotate-1 hover:rotate-0 hover:-translate-y-0.5 transition">
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2">
+                    <span className="h-2 w-2 rounded-full bg-sky-400" />
+                    <span className="text-xs font-medium uppercase tracking-[0.15em] text-slate-400">
+                      Target
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 text-[11px] text-slate-400">
+                    Cultural nuance
+                    <span className="h-1 w-12 rounded-full bg-gradient-to-r from-emerald-400 to-indigo-400" />
+                  </div>
+                </div>
+
+                <select
+                  className="mb-3 w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs md:text-sm focus:border-emerald-400 focus:outline-none focus:ring-1 focus:ring-emerald-400/70"
+                  value={targetLang}
+                  onChange={(e) => setTargetLang(e.target.value)}
+                >
+                  {LANGUAGES.map((lang) => (
+                    <option key={lang.code} value={lang.code}>
+                      {lang.label}
+                    </option>
+                  ))}
+                </select>
+
+                <div className="mt-1 w-full min-h-[180px] md:min-h-[210px] rounded-xl border border-slate-700 bg-slate-950/80 px-3 py-2 text-sm text-slate-50 whitespace-pre-wrap">
+                  {error && (
+                    <p className="text-rose-400 text-sm mb-1">{error}</p>
+                  )}
+                  {!error && result && <p>{result}</p>}
+                  {!error && !result && (
+                    <p className="text-slate-500 text-sm">
+                      Your translation will crystallize here.
+                    </p>
+                  )}
+                </div>
+
+                <div className="mt-3 flex flex-wrap gap-1 text-[11px] text-slate-400">
+                  <span className="px-2 py-1 rounded-full bg-slate-800/70 border border-slate-700/80">
+                    {LANGUAGE_NAMES[targetLang] || "Target"} · output
+                  </span>
+                  <span className="px-2 py-1 rounded-full bg-slate-800/70 border border-slate-700/80">
+                    Single‑line output only
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom strip */}
+          <div className="border-t border-slate-800/80 px-5 md:px-8 py-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap gap-2 text-[11px] text-slate-500">
+              <span className="px-2 py-1 rounded-full bg-slate-900 border border-slate-700">
+                Hausa · Yoruba · Igbo · Isoko · Urhobo · Edo · Tiv · Ijaw · Ibibio · Pidgin
+              </span>
+            </div>
+            <div className="text-[10px] text-slate-500 text-right">
+              AL @ 2026
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
