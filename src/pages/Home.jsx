@@ -1,9 +1,6 @@
 import { useState } from "react";
 
-const API_KEY =
-  import.meta.env.VITE_GEMINI_API_KEY ||
-  "AIzaSyBqjSscuYmhSDNmXi3sD2yrpAMq716EIKQ";
-
+const API_KEY = import.meta.env.VITE_GEMINI_API_KEY
 const MODEL = "gemini-3-flash-preview";
 const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${API_KEY}`;
 
